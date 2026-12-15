@@ -1,0 +1,279 @@
+/* ============================================================
+   wizard.css
+   Indicador de pasos del wizard (4 pasos) y contenedores
+   de cada paso. Estados: activo, completado, bloqueado.
+   ============================================================ */
+
+/* ---------- Contenedor del wizard ---------- */
+.wizard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+/* ---------- Indicador de pasos ---------- */
+.wizard-steps {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.wizard-steps::-webkit-scrollbar {
+    display: none;
+}
+
+.wizard-step {
+    flex: 1;
+    min-width: 70px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: var(--space-2) var(--space-1);
+    border-radius: var(--radius-md);
+    text-align: center;
+    position: relative;
+    transition: background var(--t-fast), color var(--t-fast);
+    user-select: none;
+}
+
+/* Línea conectora entre pasos */
+.wizard-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 18px;
+    left: calc(50% + 20px);
+    right: calc(-50% + 20px);
+    height: 2px;
+    background: var(--color-border);
+    transition: background var(--t-med);
+}
+
+.wizard-step__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-full);
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    background: var(--color-surface-alt);
+    color: var(--color-text-muted);
+    border: 2px solid var(--color-border);
+    transition: all var(--t-med);
+    position: relative;
+    z-index: 1;
+}
+
+.wizard-step__label {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--color-text-muted);
+    line-height: 1.2;
+    transition: color var(--t-med);
+}
+
+/* ---------- Estados ---------- */
+
+/* Activo: paso actual */
+.wizard-step--active .wizard-step__num {
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 4px var(--color-primary-soft);
+}
+
+.wizard-step--active .wizard-step__label {
+    color: var(--color-primary);
+}
+
+/* Completado: ya pasó por aquí */
+.wizard-step--done .wizard-step__num {
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
+    border-color: var(--color-primary);
+}
+
+.wizard-step--done .wizard-step__label {
+    color: var(--color-text);
+}
+
+/* Conector verde si el paso ya está completado */
+.wizard-step--done:not(:last-child)::after {
+    background: var(--color-primary);
+}
+
+/* Bloqueado: aún no se puede acceder */
+.wizard-step--locked {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+/* Clickable cuando ya está completado (permite volver atrás) */
+.wizard-step--done {
+    cursor: pointer;
+}
+
+.wizard-step--done:hover {
+    background: var(--color-surface-alt);
+}
+
+/* ---------- Contenedores de cada paso ---------- */
+.wizard-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    animation: fadeIn var(--t-med);
+}
+
+.wizard-panel[hidden] {
+    display: none;
+}
+
+.wizard-panel__header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2) 0;
+}
+
+.wizard-panel__title {
+    font-size: var(--fs-xl);
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.wizard-panel__hint {
+    font-size: var(--fs-sm);
+    color: var(--color-text-muted);
+}
+
+/* ---------- Contexto del paso (resumen de lo ya seleccionado) ---------- */
+.wizard-context {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-primary-soft);
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+}
+
+.wizard-context__icon {
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+.wizard-context__content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.wizard-context__label {
+    font-size: var(--fs-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 700;
+    color: var(--color-primary);
+}
+
+.wizard-context__value {
+    font-size: var(--fs-md);
+    font-weight: 600;
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---------- Navegación del footer ---------- */
+.wizard-nav {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: 1;
+}
+
+.wizard-nav__spacer {
+    flex: 1;
+}
+
+/* ---------- Estado vacío de listas ---------- */
+.wizard-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-8) var(--space-4);
+    text-align: center;
+    color: var(--color-text-muted);
+}
+
+.wizard-empty__icon {
+    font-size: 36px;
+    opacity: 0.6;
+}
+
+.wizard-empty__title {
+    font-size: var(--fs-md);
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.wizard-empty__hint {
+    font-size: var(--fs-sm);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 640px) {
+    .wizard-steps {
+        padding: var(--space-2);
+        gap: 0;
+    }
+
+    .wizard-step {
+        min-width: 60px;
+        padding: var(--space-1) 2px;
+    }
+
+    .wizard-step__num {
+        width: 28px;
+        height: 28px;
+        font-size: var(--fs-xs);
+    }
+
+    .wizard-step__label {
+        font-size: 10px;
+    }
+
+    .wizard-step:not(:last-child)::after {
+        top: 16px;
+        left: calc(50% + 18px);
+        right: calc(-50% + 18px);
+    }
+
+    .wizard-panel__title {
+        font-size: var(--fs-lg);
+    }
+
+    .wizard-nav .btn {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .wizard-nav .btn__label--full {
+        display: none;
+    }
+}

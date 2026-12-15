@@ -1,0 +1,426 @@
+/* ============================================================
+   drawer.css
+   Carrito de compras lateral (drawer): panel deslizante,
+   ítems editables, totales y metadatos de la factura.
+   ============================================================ */
+
+/* ---------- Overlay (fondo oscuro) ---------- */
+.drawer-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: var(--color-overlay);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--t-med), visibility var(--t-med);
+}
+
+.drawer-overlay.is-open {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* ---------- Drawer (panel lateral) ---------- */
+.drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    width: var(--drawer-width);
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-lg);
+    transform: translateX(100%);
+    transition: transform var(--t-med);
+    will-change: transform;
+}
+
+.drawer.is-open {
+    transform: translateX(0);
+}
+
+/* ---------- Cabecera del drawer ---------- */
+.drawer__header {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+}
+
+.drawer__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--fs-lg);
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.drawer__title-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    color: var(--color-text-inverse);
+    background: var(--color-primary);
+    border-radius: var(--radius-full);
+}
+
+.drawer__close {
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-full);
+    font-size: 20px;
+    color: var(--color-text-muted);
+    transition: background var(--t-fast), color var(--t-fast);
+}
+
+.drawer__close:hover {
+    background: var(--color-surface-alt);
+    color: var(--color-text);
+}
+
+/* ---------- Cuerpo scrolleable del drawer ---------- */
+.drawer__body {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    -webkit-overflow-scrolling: touch;
+}
+
+/* ---------- Estado vacío ---------- */
+.drawer__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-8) var(--space-4);
+    text-align: center;
+    color: var(--color-text-muted);
+}
+
+.drawer__empty-icon {
+    font-size: 40px;
+    opacity: 0.5;
+}
+
+.drawer__empty-title {
+    font-size: var(--fs-md);
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.drawer__empty-hint {
+    font-size: var(--fs-sm);
+}
+
+/* ---------- Secciones dentro del drawer ---------- */
+.drawer__section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.drawer__section-title {
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+    padding-bottom: var(--space-1);
+    border-bottom: 1px solid var(--color-border);
+}
+
+/* ---------- Lista de ítems del carrito ---------- */
+.cart-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.cart-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background: var(--color-surface-alt);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    transition: border-color var(--t-fast);
+}
+
+.cart-item:hover {
+    border-color: var(--color-border-strong);
+}
+
+.cart-item__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.cart-item__desc {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--color-text);
+    line-height: 1.3;
+    word-break: break-word;
+}
+
+.cart-item__remove {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-full);
+    font-size: 16px;
+    color: var(--color-text-muted);
+    transition: background var(--t-fast), color var(--t-fast);
+}
+
+.cart-item__remove:hover {
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+}
+
+.cart-item__controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.cart-item__field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+}
+
+.cart-item__field-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--color-text-muted);
+}
+
+.cart-item__input {
+    width: 100%;
+    min-height: 34px;
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--fs-sm);
+    text-align: right;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+
+.cart-item__input:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px var(--color-primary-soft);
+    outline: none;
+}
+
+.cart-item__input--qty {
+    text-align: center;
+}
+
+.cart-item__subtotal {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: var(--space-2);
+    border-top: 1px dashed var(--color-border);
+    font-size: var(--fs-sm);
+}
+
+.cart-item__subtotal-label {
+    color: var(--color-text-muted);
+}
+
+.cart-item__subtotal-value {
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+/* ---------- Totales ---------- */
+.cart-totals {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    background: var(--color-primary-soft);
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-md);
+}
+
+.cart-totals__row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: var(--fs-sm);
+}
+
+.cart-totals__row--grand {
+    padding-top: var(--space-2);
+    border-top: 2px solid var(--color-primary);
+    font-size: var(--fs-lg);
+    font-weight: 700;
+    color: var(--color-primary);
+}
+
+.cart-totals__label {
+    color: var(--color-text);
+}
+
+.cart-totals__value {
+    font-weight: 600;
+}
+
+/* ---------- Metadatos de la factura ---------- */
+.invoice-meta {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.invoice-meta__row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+}
+
+.invoice-meta__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.invoice-meta__label {
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+.invoice-meta__input,
+.invoice-meta__select {
+    width: 100%;
+    min-height: 38px;
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--fs-md);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+
+.invoice-meta__input:focus,
+.invoice-meta__select:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-soft);
+    outline: none;
+}
+
+/* ---------- Pie del drawer (botón generar) ---------- */
+.drawer__footer {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+}
+
+.drawer__footer-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: var(--space-1) 0;
+}
+
+.drawer__footer-total-label {
+    font-size: var(--fs-sm);
+    color: var(--color-text-muted);
+}
+
+.drawer__footer-total-value {
+    font-size: var(--fs-xl);
+    font-weight: 700;
+    color: var(--color-primary);
+}
+
+.drawer__footer-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.drawer__footer-hint {
+    font-size: var(--fs-xs);
+    color: var(--color-text-muted);
+    text-align: center;
+    line-height: 1.35;
+}
+
+/* ---------- Bloqueo de scroll del body cuando el drawer está abierto ---------- */
+body.drawer-open {
+    overflow: hidden;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 640px) {
+    .drawer {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .drawer__header {
+        padding: var(--space-3) var(--space-4);
+    }
+
+    .drawer__body {
+        padding: var(--space-3);
+    }
+
+    .drawer__footer {
+        padding: var(--space-3);
+    }
+
+    .invoice-meta__row {
+        grid-template-columns: 1fr;
+    }
+
+    .cart-item__controls {
+        flex-wrap: wrap;
+    }
+
+    .cart-item__field {
+        flex: 1 1 40%;
+    }
+}
