@@ -24,15 +24,20 @@ const PDF = (function () {
     const MARGIN_MM = 4;
     const CONTENT_WIDTH_MM = PAGE_WIDTH_MM - (MARGIN_MM * 2); // 72mm
 
-    const FONT_FAMILY = "courier";
-    const FONT_SIZE_BODY = 8;
-    const FONT_SIZE_SMALL = 7;
-    const FONT_SIZE_TITLE = 10;
-    const FONT_SIZE_TOTAL = 12;
+    const FONT_FAMILY = "helvetica";
+    const FONT_SIZE_BODY = 9;
+    const FONT_SIZE_SMALL = 8;
+    const FONT_SIZE_TITLE = 11;
+    const FONT_SIZE_TOTAL = 13;
 
     const LINE_HEIGHT_MM = 3.8;
-    const SPACE_AFTER_LINE_MM = 2.5;
-    const SPACE_BEFORE_LINE_MM = 1.0;
+    const SPACE_AFTER_LINE_MM = 4.5;
+    const SPACE_BEFORE_LINE_MM = 1.5;
+    const ITEM_COLUMN_GAP_MM = 1.5;
+    const ITEM_SEPARATOR_BEFORE_MM = 4.0;
+    const ITEM_SEPARATOR_AFTER_MM = 5.5;
+    const TABLE_HEADER_SEPARATOR_AFTER_MM = 4.0;
+    const TOTAL_SEPARATOR_AFTER_MM = 4.5;
 
     // Referencias al doc actual y su cursor vertical
     let _doc = null;
@@ -65,10 +70,9 @@ const PDF = (function () {
 
     function _texto(texto, opts = {}) {
         const size = opts.size || FONT_SIZE_BODY;
-        const bold = !!opts.bold;
         const align = opts.align || "left";
 
-        _doc.setFont(FONT_FAMILY, bold ? "bold" : "normal");
+        _doc.setFont(FONT_FAMILY, "normal");
         _doc.setFontSize(size);
 
         let x = MARGIN_MM;
@@ -93,15 +97,57 @@ const PDF = (function () {
     }
 
     function _fila(label, valor) {
+        const labelText = String(label);
+        const valorText = String(valor);
         _doc.setFont(FONT_FAMILY, "normal");
         _doc.setFontSize(FONT_SIZE_BODY);
-        _doc.text(String(label), MARGIN_MM, _y);
-        _doc.text(String(valor), PAGE_WIDTH_MM - MARGIN_MM, _y, { align: "right" });
+
+        const enUnaLinea = _filaCabeEnUnaLinea(_doc, labelText, valorText);
+        _doc.text(labelText, MARGIN_MM, _y);
+        if (enUnaLinea) {
+            _doc.text(valorText, PAGE_WIDTH_MM - MARGIN_MM, _y, { align: "right" });
+            _y += LINE_HEIGHT_MM;
+            return;
+        }
+
         _y += LINE_HEIGHT_MM;
+        _doc.splitTextToSize(valorText, CONTENT_WIDTH_MM).forEach(linea => {
+            _doc.text(linea, MARGIN_MM, _y);
+            _y += LINE_HEIGHT_MM;
+        });
+    }
+
+    function _filaCabeEnUnaLinea(doc, label, valor) {
+        doc.setFont(FONT_FAMILY, "normal");
+        doc.setFontSize(FONT_SIZE_BODY);
+        return doc.getTextWidth(label) + doc.getTextWidth(valor) + 2 <= CONTENT_WIDTH_MM;
     }
 
     function _wrapTexto(texto, anchoMM) {
         return _doc.splitTextToSize(String(texto), anchoMM);
+    }
+
+    function _columnasItems(snapshot, doc) {
+        doc.setFont(FONT_FAMILY, "normal");
+        doc.setFontSize(FONT_SIZE_BODY);
+
+        const anchoSubtotal = Math.max(
+            ...snapshot.carrito.map(it => doc.getTextWidth(UI.moneyPDF(it.precio * it.cantidad))),
+            doc.getTextWidth("SUBTOTAL")
+        ) + 1;
+        const anchoCantidad = Math.max(
+            ...snapshot.carrito.map(it => doc.getTextWidth(String(it.cantidad))),
+            doc.getTextWidth("CANT")
+        ) + 2;
+        const xSubtotal = PAGE_WIDTH_MM - MARGIN_MM;
+        const xInicioSubtotal = xSubtotal - anchoSubtotal;
+        const xCentroCantidad = xInicioSubtotal - ITEM_COLUMN_GAP_MM - anchoCantidad / 2;
+
+        return {
+            anchoDescripcion: xCentroCantidad - anchoCantidad / 2 - ITEM_COLUMN_GAP_MM - MARGIN_MM,
+            xCantidad: xCentroCantidad,
+            xSubtotal
+        };
     }
 
     // ------------------------------------------------------------
@@ -122,12 +168,27 @@ const PDF = (function () {
         alto += SPACE_BEFORE_LINE_MM + SPACE_AFTER_LINE_MM;
 
         // Datos factura
-        alto += 4 * LINE_HEIGHT_MM;
+        const f = snapshot.factura;
+        [
+            ["Factura N°:", f.nro || "—"],
+            ["Fecha:", UI.fechaCorta(f.fecha) || "—"],
+            ["Facturado por:", f.facturador || "—"],
+            ["Método de pago:", f.metodoPago || "—"]
+        ].forEach(([label, valor]) => {
+            alto += LINE_HEIGHT_MM;
+            if (!_filaCabeEnUnaLinea(tmp, label, valor)) {
+                alto += tmp.splitTextToSize(String(valor), CONTENT_WIDTH_MM).length * LINE_HEIGHT_MM;
+            }
+        });
         alto += SPACE_BEFORE_LINE_MM + SPACE_AFTER_LINE_MM;
 
         // Cliente
         alto += LINE_HEIGHT_MM;
-        alto += LINE_HEIGHT_MM;
+        const lineasNombreCliente = tmp.splitTextToSize(
+            snapshot.cliente.nombre,
+            CONTENT_WIDTH_MM
+        ).length;
+        alto += Math.max(lineasNombreCliente, 1) * LINE_HEIGHT_MM;
         if (snapshot.cliente.telefono) alto += LINE_HEIGHT_MM;
         if (snapshot.cliente.direccion) {
             const lineasDir = tmp.splitTextToSize(
@@ -139,19 +200,19 @@ const PDF = (function () {
         alto += SPACE_BEFORE_LINE_MM + SPACE_AFTER_LINE_MM;
 
         // Tabla: encabezado
-        alto += LINE_HEIGHT_MM;
-        alto += SPACE_BEFORE_LINE_MM + SPACE_AFTER_LINE_MM * 0.6;
+        alto += LINE_HEIGHT_MM * (FONT_SIZE_SMALL / FONT_SIZE_BODY);
+        alto += SPACE_BEFORE_LINE_MM * 0.5 + TABLE_HEADER_SEPARATOR_AFTER_MM;
 
         // Ítems
-        const anchoDesc = CONTENT_WIDTH_MM - 22;
+        const columnas = _columnasItems(snapshot, tmp);
         snapshot.carrito.forEach(it => {
-            const lineas = tmp.splitTextToSize(it.descripcion, anchoDesc).length;
-            alto += Math.max(lineas, 1) * LINE_HEIGHT_MM;
-            alto += 1.5;
+            const lineas = tmp.splitTextToSize(it.descripcion, columnas.anchoDescripcion).length;
+            alto += (Math.max(lineas, 1) - 1) * LINE_HEIGHT_MM;
+            alto += ITEM_SEPARATOR_BEFORE_MM + ITEM_SEPARATOR_AFTER_MM;
         });
 
         // Total
-        alto += SPACE_BEFORE_LINE_MM;
+        alto += SPACE_BEFORE_LINE_MM + TOTAL_SEPARATOR_AFTER_MM;
         alto += LINE_HEIGHT_MM * (FONT_SIZE_TOTAL / FONT_SIZE_BODY);
         alto += SPACE_BEFORE_LINE_MM + SPACE_AFTER_LINE_MM;
 
@@ -177,7 +238,7 @@ const PDF = (function () {
 
         // ---------- CABECERA EMISOR ----------
         const e = snapshot.emisor;
-        _texto(e.razon_social, { bold: true, size: FONT_SIZE_TITLE, align: "center" });
+        _texto(e.razon_social, { size: FONT_SIZE_TITLE, align: "center" });
         _texto(e.nombre, { size: FONT_SIZE_BODY, align: "center" });
         _texto(`Cédula: ${e.cedula_fisica}`, { size: FONT_SIZE_SMALL, align: "center" });
         _texto(`Tel: ${e.telefono}`, { size: FONT_SIZE_SMALL, align: "center" });
@@ -195,8 +256,11 @@ const PDF = (function () {
 
         // ---------- CLIENTE ----------
         const c = snapshot.cliente;
-        _texto("CLIENTE", { bold: true, size: FONT_SIZE_SMALL });
-        _texto(c.nombre, { size: FONT_SIZE_BODY, bold: true });
+        _texto("CLIENTE", { size: FONT_SIZE_SMALL });
+        const lineasNombreCliente = _wrapTexto(c.nombre, CONTENT_WIDTH_MM);
+        lineasNombreCliente.forEach(linea => {
+            _texto(linea, { size: FONT_SIZE_BODY });
+        });
 
         if (c.telefono) {
             _texto(`Tel: ${c.telefono}`, { size: FONT_SIZE_SMALL });
@@ -211,11 +275,12 @@ const PDF = (function () {
         _linea();
 
         // ---------- TABLA DE ÍTEMS ----------
-        _doc.setFont(FONT_FAMILY, "bold");
+        const columnas = _columnasItems(snapshot, _doc);
+        _doc.setFont(FONT_FAMILY, "normal");
         _doc.setFontSize(FONT_SIZE_SMALL);
         _doc.text("DESCRIPCIÓN", MARGIN_MM, _y);
-        _doc.text("CANT", MARGIN_MM + CONTENT_WIDTH_MM - 16, _y, { align: "center" });
-        _doc.text("SUBTOTAL", PAGE_WIDTH_MM - MARGIN_MM, _y, { align: "right" });
+        _doc.text("CANT", columnas.xCantidad, _y, { align: "center" });
+        _doc.text("SUBTOTAL", columnas.xSubtotal, _y, { align: "right" });
         _y += LINE_HEIGHT_MM * (FONT_SIZE_SMALL / FONT_SIZE_BODY);
 
         _y += SPACE_BEFORE_LINE_MM * 0.5;
@@ -223,32 +288,28 @@ const PDF = (function () {
         _doc.setLineWidth(0.2);
         _doc.line(MARGIN_MM, _y, PAGE_WIDTH_MM - MARGIN_MM, _y);
         _doc.setLineDashPattern([], 0);
-        _y += SPACE_AFTER_LINE_MM * 0.8;
+        _y += TABLE_HEADER_SEPARATOR_AFTER_MM;
 
         // Filas
-        const anchoDesc = CONTENT_WIDTH_MM - 22;
-
         snapshot.carrito.forEach(it => {
             _doc.setFont(FONT_FAMILY, "normal");
             _doc.setFontSize(FONT_SIZE_BODY);
 
-            const lineas = _wrapTexto(it.descripcion, anchoDesc);
+            const lineas = _wrapTexto(it.descripcion, columnas.anchoDescripcion);
             const yBase = _y;
-            // ▼▼▼ CAMBIO: moneyPDF (CRC, ASCII) en vez de money (₡)
             const subtotal = UI.moneyPDF(it.precio * it.cantidad);
 
             _doc.text(lineas, MARGIN_MM, _y);
-            _y += Math.max(lineas.length, 1) * LINE_HEIGHT_MM;
 
-            _doc.text(String(it.cantidad), MARGIN_MM + CONTENT_WIDTH_MM - 16, yBase, { align: "center" });
-            _doc.text(subtotal, PAGE_WIDTH_MM - MARGIN_MM, yBase, { align: "right" });
+            _doc.text(String(it.cantidad), columnas.xCantidad, yBase, { align: "center" });
+            _doc.text(subtotal, columnas.xSubtotal, yBase, { align: "right" });
 
-            _y += 0.8;
+            _y = yBase + (Math.max(lineas.length, 1) - 1) * LINE_HEIGHT_MM + ITEM_SEPARATOR_BEFORE_MM;
             _doc.setLineDashPattern([0.3, 0.6], 0);
             _doc.setLineWidth(0.1);
             _doc.line(MARGIN_MM, _y, PAGE_WIDTH_MM - MARGIN_MM, _y);
             _doc.setLineDashPattern([], 0);
-            _y += 1.2;
+            _y += ITEM_SEPARATOR_AFTER_MM;
         });
 
         // ---------- TOTAL ----------
@@ -256,12 +317,11 @@ const PDF = (function () {
 
         _doc.setLineWidth(0.4);
         _doc.line(MARGIN_MM, _y, PAGE_WIDTH_MM - MARGIN_MM, _y);
-        _y += SPACE_AFTER_LINE_MM + 0.5;
+        _y += TOTAL_SEPARATOR_AFTER_MM;
 
-        _doc.setFont(FONT_FAMILY, "bold");
+        _doc.setFont(FONT_FAMILY, "normal");
         _doc.setFontSize(FONT_SIZE_TOTAL);
         _doc.text("TOTAL", MARGIN_MM, _y);
-        // ▼▼▼ CAMBIO: moneyPDF (CRC, ASCII) en vez de money (₡)
         _doc.text(UI.moneyPDF(snapshot.total), PAGE_WIDTH_MM - MARGIN_MM, _y, { align: "right" });
         _y += LINE_HEIGHT_MM * (FONT_SIZE_TOTAL / FONT_SIZE_BODY);
 
