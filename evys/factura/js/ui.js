@@ -7,7 +7,7 @@
      - Render de listas (clientes, productos)
      - Toast
      - Modal genérico (abrir / cerrar)
-     - Formateo de moneda (₡)
+     - Formateo de moneda (₡ para pantalla, CRC para PDF)
      - Formateo de fecha (dd/mm/yyyy)
      - Debounce
    No tiene estado propio ni conoce el modelo de negocio.
@@ -29,10 +29,6 @@ const UI = (function () {
     // ------------------------------------------------------------
     // Normalización para búsqueda
     // ------------------------------------------------------------
-    /**
-     * Convierte "Cafetería Colibrí" → "cafeteria colibri"
-     * para búsquedas insensibles a mayúsculas y acentos.
-     */
     function normalizar(texto) {
         return String(texto || "")
             .normalize("NFD")
@@ -41,13 +37,6 @@ const UI = (function () {
             .trim();
     }
 
-    /**
-     * Filtra un array de objetos por un término de búsqueda.
-     * @param {Array} lista
-     * @param {string} termino
-     * @param {function} getTexto  - (item) => string  (texto sobre el que buscar)
-     * @returns {Array}
-     */
     function filtrar(lista, termino, getTexto) {
         const q = normalizar(termino);
         if (!q) return lista.slice();
@@ -55,7 +44,7 @@ const UI = (function () {
     }
 
     // ------------------------------------------------------------
-    // Debounce (para inputs de búsqueda)
+    // Debounce
     // ------------------------------------------------------------
     function debounce(fn, ms) {
         let t = null;
@@ -70,9 +59,9 @@ const UI = (function () {
     // ------------------------------------------------------------
 
     /**
-     * Formatea un número como moneda costarricense: ₡1,234.56
-     * Usa el símbolo ₡ + separador de miles con coma, decimales con punto.
-     * (Forzamos formato "en-US" para que sea consistente sin importar el locale del navegador.)
+     * Formatea un número como moneda costarricense para PANTALLA:
+     * ₡1,234.56
+     * Usa el símbolo ₡, que se ve bien en HTML con fuentes del sistema.
      */
     function money(n) {
         const num = Number(n) || 0;
@@ -81,6 +70,23 @@ const UI = (function () {
             maximumFractionDigits: 2
         });
         return "₡" + formateado;
+    }
+
+    /**
+     * Formatea un número como moneda para PDF (jsPDF + courier).
+     * El símbolo ₡ (U+20A1) NO existe en las Standard 14 fonts de
+     * jsPDF (solo Latin-1/WinAnsi), así que jsPDF rompe la cadena
+     * y espacia los dígitos. Para evitarlo usamos el código ISO
+     * 4217 "CRC" (ASCII puro), que se dibuja perfecto.
+     * Ejemplo: "CRC 1,234.56"
+     */
+    function moneyPDF(n) {
+        const num = Number(n) || 0;
+        const formateado = num.toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+        return "CRC " + formateado;
     }
 
     /**
@@ -97,12 +103,6 @@ const UI = (function () {
     // ------------------------------------------------------------
     // Toast
     // ------------------------------------------------------------
-    /**
-     * Muestra un toast temporal.
-     * @param {string} mensaje
-     * @param {"info"|"success"|"error"|"warning"} tipo
-     * @param {number} duracionMs  - default 2500
-     */
     function toast(mensaje, tipo = "info", duracionMs = 2500) {
         const cont = $("#toastContainer");
         if (!cont) return;
@@ -127,9 +127,6 @@ const UI = (function () {
     // ------------------------------------------------------------
     // Modal genérico
     // ------------------------------------------------------------
-    /**
-     * Abre el modal (overlay) indicado.
-     */
     function abrirModal(overlaySelector) {
         const ov = typeof overlaySelector === "string"
             ? $(overlaySelector)
@@ -153,13 +150,6 @@ const UI = (function () {
     // ------------------------------------------------------------
     // Render de listas
     // ------------------------------------------------------------
-
-    /**
-     * Renderiza la lista de clientes filtrada.
-     * @param {Array} clientes
-     * @param {HTMLElement} contenedor
-     * @param {function} onSelect  - (cliente) => void
-     */
     function renderListaClientes(clientes, contenedor, onSelect) {
         contenedor.innerHTML = "";
 
@@ -199,13 +189,6 @@ const UI = (function () {
         contenedor.appendChild(frag);
     }
 
-    /**
-     * Renderiza la lista de productos filtrada.
-     * @param {Array} productos
-     * @param {HTMLElement} contenedor
-     * @param {function} onSelect  - (producto) => void
-     * @param {function} getPrecioSugerido  - (producto) => number|null  (opcional)
-     */
     function renderListaProductos(productos, contenedor, onSelect, getPrecioSugerido) {
         contenedor.innerHTML = "";
 
@@ -263,7 +246,7 @@ const UI = (function () {
     }
 
     // ------------------------------------------------------------
-    // Escape HTML (para insertar texto seguro en innerHTML)
+    // Escape HTML
     // ------------------------------------------------------------
     function _escape(s) {
         return String(s)
@@ -284,6 +267,7 @@ const UI = (function () {
         filtrar,
         debounce,
         money,
+        moneyPDF,
         fechaCorta,
         toast,
         abrirModal,

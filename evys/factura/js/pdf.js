@@ -3,10 +3,16 @@
    Generación del PDF con jsPDF en formato ticket térmico 80mm,
    y render de la vista previa en HTML (ticket-sheet).
 
-   - PDF.generar(snapshot)      → devuelve el doc jsPDF
+   - PDF.generar(snapshot)       → devuelve el doc jsPDF
    - PDF.mostrarPreview(doc, snapshot)
                                  → llena #ticketSheet y abre overlay
    - PDF.nombreArchivo(snapshot) → "factura-<nro>-<cliente>.pdf"
+
+   IMPORTANTE: los valores monetarios en el PDF se formatean con
+   UI.moneyPDF() → "CRC 1,234.56" (ASCII puro). El símbolo ₡
+   (U+20A1) no existe en las Standard 14 fonts de jsPDF, y al
+   intentar dibujarlo jsPDF rompe la cadena y espacia los dígitos.
+   La vista previa HTML sí usa UI.money() con ₡ (se ve bien).
    ============================================================ */
 
 const PDF = (function () {
@@ -18,15 +24,17 @@ const PDF = (function () {
     const MARGIN_MM = 4;
     const CONTENT_WIDTH_MM = PAGE_WIDTH_MM - (MARGIN_MM * 2); // 72mm
 
-    const FONT_FAMILY = "courier";   // monoespaciada, look térmico
-    const FONT_SIZE_BODY = 8;         // pt
-    const FONT_SIZE_SMALL = 7;         // pt
-    const FONT_SIZE_TITLE = 10;        // pt
-    const FONT_SIZE_TOTAL = 12;        // pt
+    const FONT_FAMILY = "courier";
+    const FONT_SIZE_BODY = 8;
+    const FONT_SIZE_SMALL = 7;
+    const FONT_SIZE_TITLE = 10;
+    const FONT_SIZE_TOTAL = 12;
 
-    const LINE_HEIGHT_MM = 3.6;
+    const LINE_HEIGHT_MM = 3.8;
+    const SPACE_AFTER_LINE_MM = 2.5;
+    const SPACE_BEFORE_LINE_MM = 1.0;
 
-    // Referencias al doc actual y su estado
+    // Referencias al doc actual y su cursor vertical
     let _doc = null;
     let _y = MARGIN_MM;
 
@@ -40,12 +48,6 @@ const PDF = (function () {
         }
     }
 
-    /**
-     * Crea un doc jsPDF con alto dinámico.
-     * El alto se calcula con una estimación previa; luego se ajusta
-     * con setPage si es necesario. jsPDF no permite "redimensionar"
-     * una página ya creada con contenido, así que calculamos primero.
-     */
     function _crearDoc(altoMM) {
         _asegurarDoc();
         const { jsPDF } = window.jspdf;
@@ -61,11 +63,6 @@ const PDF = (function () {
         _doc.setTextColor(0, 0, 0);
     }
 
-    /**
-     * Dibuja texto en la posición actual y avanza _y.
-     * @param {string} texto
-     * @param {object} opts { bold, size, align, x }
-     */
     function _texto(texto, opts = {}) {
         const size = opts.size || FONT_SIZE_BODY;
         const bold = !!opts.bold;
@@ -78,24 +75,23 @@ const PDF = (function () {
         if (align === "center") x = PAGE_WIDTH_MM / 2;
         else if (align === "right") x = PAGE_WIDTH_MM - MARGIN_MM;
 
+        const altoLinea = LINE_HEIGHT_MM * (size / FONT_SIZE_BODY);
+
         _doc.text(String(texto), x, _y, { align });
-        _y += LINE_HEIGHT_MM;
+        _y += altoLinea;
     }
 
-    /**
-     * Dibuja una línea horizontal punteada.
-     */
     function _linea() {
+        _y += SPACE_BEFORE_LINE_MM;
+
         _doc.setLineDashPattern([0.5, 0.5], 0);
         _doc.setLineWidth(0.2);
         _doc.line(MARGIN_MM, _y, PAGE_WIDTH_MM - MARGIN_MM, _y);
         _doc.setLineDashPattern([], 0);
-        _y += 1.5;
+
+        _y += SPACE_AFTER_LINE_MM;
     }
 
-    /**
-     * Dibuja una fila "label: valor" alineada a izquierda/derecha.
-     */
     function _fila(label, valor) {
         _doc.setFont(FONT_FAMILY, "normal");
         _doc.setFontSize(FONT_SIZE_BODY);
@@ -104,81 +100,79 @@ const PDF = (function () {
         _y += LINE_HEIGHT_MM;
     }
 
-    /**
-     * Divide un texto en varias líneas que quepan en el ancho dado,
-     * usando la fuente y tamaño actuales del doc.
-     */
     function _wrapTexto(texto, anchoMM) {
         return _doc.splitTextToSize(String(texto), anchoMM);
-    }
-
-    /**
-     * Estima cuántas líneas ocupará un bloque de texto con la fuente actual.
-     */
-    function _contarLineas(texto, anchoMM) {
-        return _wrapTexto(texto, anchoMM).length;
     }
 
     // ------------------------------------------------------------
     // Cálculo previo del alto total
     // ------------------------------------------------------------
     function _estimarAlto(snapshot) {
-        // Sumamos una estimación generosa; luego el contenido real
-        // podría ser un poco menor, pero así no se corta.
+        _asegurarDoc();
+        const { jsPDF } = window.jspdf;
+        const tmp = new jsPDF({ unit: "mm", format: [PAGE_WIDTH_MM, 100] });
+        tmp.setFont(FONT_FAMILY, "normal");
+        tmp.setFontSize(FONT_SIZE_BODY);
+
         let alto = MARGIN_MM * 2;
 
-        // Cabecera emisor (~8 líneas)
-        alto += 8 * LINE_HEIGHT_MM + 4;
+        // Cabecera emisor
+        alto += LINE_HEIGHT_MM * (FONT_SIZE_TITLE / FONT_SIZE_BODY);
+        alto += LINE_HEIGHT_MM * 3;
+        alto += SPACE_BEFORE_LINE_MM + SPACE_AFTER_LINE_MM;
 
-        // Datos factura / cliente (~10 líneas)
-        alto += 10 * LINE_HEIGHT_MM + 2;
+        // Datos factura
+        alto += 4 * LINE_HEIGHT_MM;
+        alto += SPACE_BEFORE_LINE_MM + SPACE_AFTER_LINE_MM;
 
-        // Encabezado de tabla (~2 líneas)
-        alto += 2 * LINE_HEIGHT_MM;
+        // Cliente
+        alto += LINE_HEIGHT_MM;
+        alto += LINE_HEIGHT_MM;
+        if (snapshot.cliente.telefono) alto += LINE_HEIGHT_MM;
+        if (snapshot.cliente.direccion) {
+            const lineasDir = tmp.splitTextToSize(
+                `Dir: ${snapshot.cliente.direccion}`,
+                CONTENT_WIDTH_MM
+            ).length;
+            alto += lineasDir * LINE_HEIGHT_MM;
+        }
+        alto += SPACE_BEFORE_LINE_MM + SPACE_AFTER_LINE_MM;
 
-        // Ítems (wrap por descripción)
-        const anchoDesc = CONTENT_WIDTH_MM - 22; // reservamos 22mm para cant+subtotal
+        // Tabla: encabezado
+        alto += LINE_HEIGHT_MM;
+        alto += SPACE_BEFORE_LINE_MM + SPACE_AFTER_LINE_MM * 0.6;
+
+        // Ítems
+        const anchoDesc = CONTENT_WIDTH_MM - 22;
         snapshot.carrito.forEach(it => {
-            _doc.setFont(FONT_FAMILY, "normal");
-            _doc.setFontSize(FONT_SIZE_BODY);
-            const lineas = _contarLineas(it.descripcion, anchoDesc);
-            alto += Math.max(lineas, 1) * LINE_HEIGHT_MM + 1.5;
+            const lineas = tmp.splitTextToSize(it.descripcion, anchoDesc).length;
+            alto += Math.max(lineas, 1) * LINE_HEIGHT_MM;
+            alto += 1.5;
         });
 
-        // Total y pie (~8 líneas)
-        alto += 8 * LINE_HEIGHT_MM;
+        // Total
+        alto += SPACE_BEFORE_LINE_MM;
+        alto += LINE_HEIGHT_MM * (FONT_SIZE_TOTAL / FONT_SIZE_BODY);
+        alto += SPACE_BEFORE_LINE_MM + SPACE_AFTER_LINE_MM;
 
-        // Un poco de margen extra
-        alto += 6;
+        // Pie
+        alto += 2 * LINE_HEIGHT_MM * (FONT_SIZE_SMALL / FONT_SIZE_BODY);
 
-        return Math.max(alto, 60); // mínimo 60mm
+        // Margen final
+        alto += MARGIN_MM + 4;
+
+        return Math.max(alto, 60);
     }
 
     // ------------------------------------------------------------
     // Generar PDF
     // ------------------------------------------------------------
     function generar(snapshot) {
-        // Validaciones básicas
         if (!snapshot || !snapshot.cliente || !snapshot.carrito || snapshot.carrito.length === 0) {
             throw new Error("Snapshot incompleto para generar PDF");
         }
 
-        // Necesitamos el doc antes de medir wraps
-        _asegurarDoc();
-        const { jsPDF } = window.jspdf;
-        // Doc temporal solo para medir con la fuente correcta
-        const _tmpDoc = new jsPDF({ unit: "mm", format: [PAGE_WIDTH_MM, 100] });
-        _tmpDoc.setFont(FONT_FAMILY, "normal");
-        _tmpDoc.setFontSize(FONT_SIZE_BODY);
-        // Intercambiamos doc temporal para el cálculo
-        const _prev = _doc;
-        _doc = _tmpDoc;
-
         const altoTotal = _estimarAlto(snapshot);
-
-        _doc = _prev;
-
-        // Doc definitivo con alto dinámico
         _crearDoc(altoTotal);
 
         // ---------- CABECERA EMISOR ----------
@@ -188,7 +182,6 @@ const PDF = (function () {
         _texto(`Cédula: ${e.cedula_fisica}`, { size: FONT_SIZE_SMALL, align: "center" });
         _texto(`Tel: ${e.telefono}`, { size: FONT_SIZE_SMALL, align: "center" });
 
-        _y += 1;
         _linea();
 
         // ---------- DATOS FACTURA ----------
@@ -198,7 +191,6 @@ const PDF = (function () {
         _fila("Facturado por:", f.facturador || "—");
         _fila("Método de pago:", f.metodoPago || "—");
 
-        _y += 1;
         _linea();
 
         // ---------- CLIENTE ----------
@@ -210,29 +202,28 @@ const PDF = (function () {
             _texto(`Tel: ${c.telefono}`, { size: FONT_SIZE_SMALL });
         }
         if (c.direccion) {
-            // Envolver la dirección si es larga
             const lineasDir = _wrapTexto(`Dir: ${c.direccion}`, CONTENT_WIDTH_MM);
             lineasDir.forEach(l => {
                 _texto(l, { size: FONT_SIZE_SMALL });
             });
         }
 
-        _y += 1;
         _linea();
 
         // ---------- TABLA DE ÍTEMS ----------
-        // Encabezado: descripción (izq) | cant (centro) | subtotal (der)
         _doc.setFont(FONT_FAMILY, "bold");
         _doc.setFontSize(FONT_SIZE_SMALL);
         _doc.text("DESCRIPCIÓN", MARGIN_MM, _y);
         _doc.text("CANT", MARGIN_MM + CONTENT_WIDTH_MM - 16, _y, { align: "center" });
         _doc.text("SUBTOTAL", PAGE_WIDTH_MM - MARGIN_MM, _y, { align: "right" });
-        _y += LINE_HEIGHT_MM;
+        _y += LINE_HEIGHT_MM * (FONT_SIZE_SMALL / FONT_SIZE_BODY);
 
+        _y += SPACE_BEFORE_LINE_MM * 0.5;
         _doc.setLineDashPattern([0.5, 0.5], 0);
+        _doc.setLineWidth(0.2);
         _doc.line(MARGIN_MM, _y, PAGE_WIDTH_MM - MARGIN_MM, _y);
         _doc.setLineDashPattern([], 0);
-        _y += 1.2;
+        _y += SPACE_AFTER_LINE_MM * 0.8;
 
         // Filas
         const anchoDesc = CONTENT_WIDTH_MM - 22;
@@ -243,36 +234,36 @@ const PDF = (function () {
 
             const lineas = _wrapTexto(it.descripcion, anchoDesc);
             const yBase = _y;
-            const subtotal = UI.money(it.precio * it.cantidad);
+            // ▼▼▼ CAMBIO: moneyPDF (CRC, ASCII) en vez de money (₡)
+            const subtotal = UI.moneyPDF(it.precio * it.cantidad);
 
-            // Descripción (puede ser multilínea)
             _doc.text(lineas, MARGIN_MM, _y);
             _y += Math.max(lineas.length, 1) * LINE_HEIGHT_MM;
 
-            // Cantidad y subtotal alineados a la primera línea de la descripción
             _doc.text(String(it.cantidad), MARGIN_MM + CONTENT_WIDTH_MM - 16, yBase, { align: "center" });
             _doc.text(subtotal, PAGE_WIDTH_MM - MARGIN_MM, yBase, { align: "right" });
 
-            // Línea punteada suave entre ítems
+            _y += 0.8;
             _doc.setLineDashPattern([0.3, 0.6], 0);
             _doc.setLineWidth(0.1);
-            _doc.line(MARGIN_MM, _y - 0.4, PAGE_WIDTH_MM - MARGIN_MM, _y - 0.4);
+            _doc.line(MARGIN_MM, _y, PAGE_WIDTH_MM - MARGIN_MM, _y);
             _doc.setLineDashPattern([], 0);
-
-            _y += 1.0;
+            _y += 1.2;
         });
 
         // ---------- TOTAL ----------
-        _y += 1;
+        _y += SPACE_BEFORE_LINE_MM;
+
         _doc.setLineWidth(0.4);
         _doc.line(MARGIN_MM, _y, PAGE_WIDTH_MM - MARGIN_MM, _y);
-        _y += 2;
+        _y += SPACE_AFTER_LINE_MM + 0.5;
 
         _doc.setFont(FONT_FAMILY, "bold");
         _doc.setFontSize(FONT_SIZE_TOTAL);
         _doc.text("TOTAL", MARGIN_MM, _y);
-        _doc.text(UI.money(snapshot.total), PAGE_WIDTH_MM - MARGIN_MM, _y, { align: "right" });
-        _y += LINE_HEIGHT_MM + 1;
+        // ▼▼▼ CAMBIO: moneyPDF (CRC, ASCII) en vez de money (₡)
+        _doc.text(UI.moneyPDF(snapshot.total), PAGE_WIDTH_MM - MARGIN_MM, _y, { align: "right" });
+        _y += LINE_HEIGHT_MM * (FONT_SIZE_TOTAL / FONT_SIZE_BODY);
 
         // ---------- PIE ----------
         _linea();
@@ -314,15 +305,10 @@ const PDF = (function () {
         overlay.setAttribute("aria-hidden", "false");
         document.body.style.overflow = "hidden";
 
-        // Guardar referencias para que share.js pueda usar el doc y el snapshot
         window.__pdfDocActual = doc;
         window.__pdfSnapshotActual = snapshot;
     }
 
-    /**
-     * Construye el HTML del ticket-sheet (para la vista previa en pantalla).
-     * No es el PDF, sino una representación visual equivalente.
-     */
     function _construirHTMLTicket(snapshot) {
         const e = snapshot.emisor;
         const f = snapshot.factura;
