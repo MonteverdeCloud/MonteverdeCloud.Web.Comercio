@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a3c34">
+    <title>Página no encontrada | Monteverde Cloud</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            padding: 24px;
+            display: grid;
+            place-items: center;
+            overflow-x: hidden;
+            color: #e8f5f0;
+            background:
+                radial-gradient(ellipse at 50% 35%, rgba(74, 144, 117, 0.2), transparent 55%),
+                #1a3c34;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        .container {
+            width: min(100%, 560px);
+            padding: 48px 32px;
+            text-align: center;
+        }
+
+        .logo {
+            width: 88px;
+            height: 88px;
+            margin-bottom: 30px;
+            border-radius: 20px;
+            object-fit: contain;
+            filter: drop-shadow(0 4px 20px rgba(0, 0, 0, 0.3));
+        }
+
+        .error-code {
+            margin-bottom: 12px;
+            color: #6bbfa0;
+            font-size: clamp(76px, 18vw, 112px);
+            font-weight: 700;
+            letter-spacing: -0.08em;
+            line-height: 1;
+        }
+
+        h1 {
+            margin-bottom: 14px;
+            color: #ffffff;
+            font-size: clamp(24px, 6vw, 32px);
+            font-weight: 600;
+        }
+
+        .message {
+            max-width: 400px;
+            margin: 0 auto 30px;
+            color: #a9cabb;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .button {
+            min-height: 48px;
+            padding: 0 22px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            color: #ffffff;
+            font: inherit;
+            font-size: 15px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+        }
+
+        .button:hover {
+            transform: translateY(-2px);
+        }
+
+        .button:focus-visible {
+            outline: 3px solid #a9e3ca;
+            outline-offset: 3px;
+        }
+
+        .button-primary {
+            background: #4a9075;
+        }
+
+        .button-primary:hover {
+            background: #58a486;
+        }
+
+        .button-secondary {
+            border-color: rgba(169, 202, 187, 0.35);
+            background: rgba(255, 255, 255, 0.04);
+            color: #c5ded1;
+        }
+
+        .button-secondary:hover {
+            border-color: rgba(169, 202, 187, 0.7);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .brand {
+            margin-top: 42px;
+            color: #8fbfa9;
+            font-size: 14px;
+            letter-spacing: 0.04em;
+        }
+
+        @media (max-width: 420px) {
+            .container {
+                padding: 32px 12px;
+            }
+
+            .actions {
+                flex-direction: column;
+            }
+
+            .button {
+                width: 100%;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="container">
+        <img src="./img/logo.jpg" alt="Monteverde Cloud" class="logo">
+        <p class="error-code" aria-label="Error 404">404</p>
+        <h1>No encontramos esa página</h1>
+        <p class="message">
+            Es posible que el enlace esté desactualizado o que la página se haya movido.
+            Puedes volver al inicio y continuar desde allí.
+        </p>
+        <nav class="actions" aria-label="Opciones de navegación">
+            <a class="button button-primary" href="/">Ir al inicio</a>
+            <button class="button button-secondary" type="button" onclick="history.back()">Volver atrás</button>
+        </nav>
+        <p class="brand">Monteverde Cloud</p>
+    </main>
+</body>
+
+</html>
